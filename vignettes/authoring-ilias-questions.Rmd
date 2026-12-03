@@ -133,6 +133,12 @@ Question
 Plots and files created while processing the exercise are handled as
 supplements automatically.
 
+For a CSV download, create the file in the exercise or register it with
+`exams::include_supplement()`, then link to it with Markdown, for example
+`[regression.csv](regression.csv)`. In a question-pool ZIP, the link text
+stays in the question and the CSV is offered in an ILIAS download list
+below it. Use the ZIP rather than `zip = FALSE` to include downloadable files.
+
 ## Solution metadata
 
 `metasolution = TRUE` adds ILIAS solution metadata for essay/string-like

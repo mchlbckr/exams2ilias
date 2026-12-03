@@ -91,6 +91,8 @@ exams2ilias <- function(file, n = 1L, nsamp = NULL, dir = ".",
     sprintf("%04d", sample.int(10000L, 1L) - 1L))
   width_id <- max(1L, nchar(length(items)))
   item_xml <- vector("list", length(items))
+  item_files <- vector("list", length(items))
+  file_count <- 0L
   qrefs <- character(length(items))
   pool_id <- paste0("il_0_qpl_", prefix)
   final_maxattempts <- rep(maxattempts, length.out = length(items))
@@ -122,6 +124,12 @@ exams2ilias <- function(file, n = 1L, nsamp = NULL, dir = ".",
       item_xml[[k]] <- solution_to_qtimetadata(item_xml[[k]], x$solution)
     }
     item_xml[[k]] <- ilias_embed_item_images(item_xml[[k]], rval[[i]][[j]])
+    if(zip) {
+      csv <- ilias_extract_csv_links(item_xml[[k]], file_count)
+      item_xml[[k]] <- csv$xml
+      item_files[[k]] <- csv$files
+      file_count <- file_count + length(csv$files)
+    }
   }
 
   qti_xml <- c(
@@ -138,8 +146,16 @@ exams2ilias <- function(file, n = 1L, nsamp = NULL, dir = ".",
     pkgdir <- file.path(workdir, name)
     dir.create(pkgdir)
     writeLines(qti_xml, file.path(pkgdir, paste0(name, "_qti.xml")))
-    writeLines(make_qpl_xml(name, qrefs, pool_id, description = pool_description),
+    writeLines(make_qpl_xml(name, qrefs, pool_id, description = pool_description,
+      item_files = item_files),
       file.path(pkgdir, paste0(name, "_qpl.xml")))
+    for(files in item_files) {
+      for(file in files) {
+        objdir <- file.path(pkgdir, "objects", file$id)
+        dir.create(objdir, recursive = TRUE)
+        writeBin(file$data, file.path(objdir, file$name))
+      }
+    }
 
     owd <- getwd()
     setwd(workdir)

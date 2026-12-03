@@ -20,3 +20,11 @@ An 11-question test pool imported successfully using the default template.
 Manual checks covered cloze scoring, numeric tolerance, and multiple-choice
 partial credit. A separate text question exported with `metasolution = TRUE`
 awarded 1 point for `SE` and 0 points for `SD` in the ILIAS preview.
+
+## ILIAS 10.13 validation
+
+A standalone numeric question imported with 1 maximum point and the expected
+tolerance range. The preview awarded 0 points to an out-of-range answer.
+Two randomized variants of a regression exercise each imported with a native
+file list. Both same-named CSV downloads matched the corresponding files in
+the export byte for byte.

@@ -45,11 +45,52 @@ test_that("non-placeholder cloze export uses ILIAS top-level items", {
   expect_false(any(grepl("<itemfeedback", lm_qti, fixed = TRUE)))
   expect_true(any(grepl('minnumber="', lm_qti, fixed = TRUE)))
   expect_false(any(grepl('minnumber="([^"]+)" maxnumber="\\1"', lm_qti, perl = TRUE)))
-  expect_true(any(grepl("data:text/csv;base64", lm_qti, fixed = TRUE)))
+  expect_false(any(grepl("data:text/csv;base64", lm_qti, fixed = TRUE)))
+  expect_true(any(grepl("regression.csv", lm_qti, fixed = TRUE)))
+  expect_true(any(grepl("<FileList>", lm_qpl, fixed = TRUE)))
   expect_true(any(grepl("<![CDATA[x and y are not significantly correlated]]>", lm_qti, fixed = TRUE)))
   expect_false(any(grepl("<![CDATA[<code>", lm_qti, fixed = TRUE)))
   expect_true(any(grepl('<Question QRef="il_0_qst_[0-9]+"', lm_qpl, perl = TRUE)))
   expect_true(any(grepl('<TriggerQuestion Id="[0-9]+"></TriggerQuestion>', lm_qpl, perl = TRUE)))
+})
+
+test_that("CSV downloads are bundled with the matching question variant", {
+  mydir <- tempfile("exams2ilias-")
+  dir.create(mydir)
+  seed <- 42
+  set.seed(seed)
+  suppressWarnings(exams2ilias("lm.Rmd", n = 2L, dir = mydir, name = "csv_pool"))
+  set.seed(seed)
+  suppressWarnings(exams2ilias("lm.Rmd", n = 2L, dir = mydir, name = "csv_raw", zip = FALSE))
+
+  zipfile <- file.path(mydir, "csv_pool_qpl.zip")
+  members <- unzip(zipfile, list = TRUE)$Name
+  qpl <- xml2::read_xml(unz(zipfile, "csv_pool_qpl/csv_pool_qpl.xml"))
+  qti <- xml2::read_xml(unz(zipfile, "csv_pool_qpl/csv_pool_qti.xml"))
+  pages <- xml2::xml_find_all(qpl, "/ContentObject/PageObject")
+  items <- xml2::xml_find_all(qti, "/questestinterop/item")
+  expect_length(pages, 2L)
+  expect_identical(xml2::xml_attr(xml2::xml_find_first(pages, "./PageContent/Question"), "QRef"),
+    xml2::xml_attr(items, "ident"))
+  files <- xml2::xml_find_all(pages, "./PageContent/FileList/FileItem")
+  expect_length(files, 2L)
+  ids <- xml2::xml_attr(xml2::xml_find_first(files, "./Identifier"), "Entry")
+  expect_length(unique(ids), 2L)
+  paths <- paste0("csv_pool_qpl/objects/", ids, "/regression.csv")
+  expect_true(all(paths %in% members))
+  expect_identical(xml2::xml_text(xml2::xml_find_first(files, "./Location")), rep("regression.csv", 2L))
+
+  raw_qti <- readLines(file.path(mydir, "csv_raw.xml"), warn = FALSE)
+  embedded <- unlist(regmatches(raw_qti,
+    gregexpr("data:text/csv;base64,[A-Za-z0-9+/=]+", raw_qti)), use.names = FALSE)
+  expect_length(embedded, 2L)
+  expect_length(unique(embedded), 2L)
+  for(i in seq_along(paths)) {
+    con <- unz(zipfile, paths[i], open = "rb")
+    bytes <- readBin(con, "raw", n = 100000L)
+    close(con)
+    expect_identical(bytes, base64enc::base64decode(sub("^[^,]+,", "", embedded[i])))
+  }
 })
 
 test_that("metadata fields are emitted as siblings in single-choice items", {
@@ -617,7 +658,7 @@ test_that("bundled example exercises export individually", {
 
     export_name <- tools::file_path_sans_ext(basename(file))
     expect_no_error({
-      exams2ilias(
+      result <- exams2ilias(
         example_file,
         n = 1,
         dir = mydir,
@@ -636,6 +677,15 @@ test_that("bundled example exercises export individually", {
       fib <- xml2::xml_find_first(qti, ".//response_num/render_fib")
       expect_identical(xml2::xml_attr(fib, "fibtype"), "Decimal")
       expect_identical(xml2::xml_attr(fib, "prompt"), "Box")
+      response <- xml2::xml_attr(xml2::xml_parent(fib), "ident")
+      rule <- xml2::xml_find_all(qti, ".//resprocessing/respcondition[setvar]")
+      expect_length(rule, 1L)
+      expect_identical(xml2::xml_text(xml2::xml_find_all(rule, "./setvar")), "1")
+      bounds <- xml2::xml_find_all(rule, "./conditionvar/vargte | ./conditionvar/varlte")
+      expect_identical(xml2::xml_name(bounds), c("vargte", "varlte"))
+      expect_identical(xml2::xml_attr(bounds, "respident"), rep(response, 2L))
+      meta <- result[[1L]][[1L]]$metainfo
+      expect_equal(as.numeric(xml2::xml_text(bounds)), meta$solution + c(-1, 1) * meta$tolerance)
     }
   }
 })

@@ -1,6 +1,11 @@
 # exams2ilias 0.0.2
 
 * Fix invalid QTI XML for numeric questions with a tolerance and a box prompt.
+* Preserve points and tolerance bounds when importing standalone numeric
+  questions into ILIAS.
+* Export linked CSV supplements as native ILIAS file lists in question-pool ZIPs.
+  Downloads for two variants with the same CSV filename were verified in
+  ILIAS 10.13.
 * Keep solution metadata inside its text question when collapsing QTI XML.
 * Validate the ILIAS export path against ILIAS 9.20.
 * Confirm imports into ILIAS 10.12 with the existing template. Manually verify
