@@ -19,3 +19,5 @@
   repeated correct answers.
 * Embed item supplement images as data URIs when exporting with base64 support.
 * Add conservative table handling for ILIAS exports.
+* Package can be installed from [R-universe](https://mchlbckr.R-universe.dev/exams2ilias)
+  via `install.packages("exams2ilias", repos = "https://mchlbckr.R-universe.dev")`.

@@ -26,8 +26,7 @@ settings and bundled template.
 Install the latest development version from GitHub:
 
 ```r
-install.packages("remotes")
-remotes::install_github("mchlbckr/exams2ilias")
+install.packages("exams2ilias", repos = "https://mchlbckr.R-universe.dev")
 ```
 
 The CRAN release is the stable version, but may be behind GitHub:
