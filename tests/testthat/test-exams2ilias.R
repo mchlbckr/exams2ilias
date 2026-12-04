@@ -326,6 +326,27 @@ test_that("placeholder cloze export keeps the simplified ILIAS structure", {
   expect_false(any(grepl("<itemfeedback", vowels_qti, fixed = TRUE)))
 })
 
+test_that("a numbered cloze list can end directly at the last gap", {
+  mydir <- tempfile("exams2ilias-")
+  dir.create(mydir)
+
+  exams2ilias(fixture_path("cloze_final_list_gap.Rmd"), dir = mydir,
+    name = "cloze_final_list_gap")
+  zipfile <- file.path(mydir, "cloze_final_list_gap_qpl.zip")
+  qti <- xml2::read_xml(unz(zipfile, "cloze_final_list_gap_qpl/cloze_final_list_gap_qti.xml"))
+
+  presentation <- xml2::xml_find_first(qti, "/questestinterop/item/presentation")
+  expect_match(xml2::xml_text(presentation), "1. What is two plus three?", fixed = TRUE)
+  expect_match(xml2::xml_text(presentation), "2. What is two times three?", fixed = TRUE)
+  gaps <- xml2::xml_find_all(presentation, "./flow/response_num")
+  expect_identical(xml2::xml_attr(gaps, "ident"), c("gap_0", "gap_1"))
+  rules <- xml2::xml_find_all(qti, ".//resprocessing/respcondition")
+  keys <- xml2::xml_find_first(rules, "./conditionvar/varequal")
+  expect_identical(xml2::xml_attr(keys, "respident"), c("gap_0", "gap_1"))
+  expect_identical(xml2::xml_text(keys), c("5", "6"))
+  expect_identical(xml2::xml_text(xml2::xml_find_first(rules, "./setvar")), c("1", "2"))
+})
+
 test_that("preformatted R output keeps line breaks for ILIAS", {
   mydir <- tempfile("exams2ilias-")
   dir.create(mydir)

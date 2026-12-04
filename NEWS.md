@@ -1,3 +1,7 @@
+# exams2ilias (development version)
+
+* Fix Cloze export when a numbered list ends directly with an answer gap.
+
 # exams2ilias 0.0.2
 
 * Fix invalid QTI XML for numeric questions with a tolerance and a box prompt.
