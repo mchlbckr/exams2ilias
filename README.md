@@ -23,10 +23,21 @@ settings and bundled template.
 
 ## Install
 
-Install the latest development version from GitHub:
+Install the latest development build from [R-universe](https://mchlbckr.r-universe.dev/exams2ilias):
 
 ```r
-install.packages("exams2ilias", repos = "https://mchlbckr.R-universe.dev")
+install.packages(
+  "exams2ilias",
+  repos = c("https://mchlbckr.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+Alternatively, install directly from GitHub with `remotes`. This is also
+useful when testing a specific branch or commit.
+
+```r
+install.packages("remotes")
+remotes::install_github("mchlbckr/exams2ilias")
 ```
 
 The CRAN release is the stable version, but may be behind GitHub:
