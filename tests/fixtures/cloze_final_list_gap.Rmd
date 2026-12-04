@@ -1,0 +1,19 @@
+Question
+========
+Compute the following values:
+
+1. What is two plus three? `r exams::add_cloze(5)`
+2. What is two times three? `r exams::add_cloze(6)`
+
+Solution
+========
+The sum is 5 and the product is 6.
+
+Meta-information
+================
+extype: cloze
+exname: Cloze final list gap
+exclozetype: `r exams::format_metainfo("type")`
+exsolution: `r exams::format_metainfo("solution")`
+extol: `r exams::format_metainfo("tolerance")`
+expoints: 1|2

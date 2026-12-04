@@ -673,6 +673,8 @@ make_item_ilias_cloze <- function(item_xml, x, item_id, title, maxattempts = 0,
     parts <- strsplit(question, "##ANSWER[0-9]+##", perl = TRUE)[[1L]]
     markers <- gregexpr("##ANSWER[0-9]+##", question, perl = TRUE)
     markers <- regmatches(question, markers)[[1L]]
+    # strsplit() drops the empty text segment after a final gap.
+    if(endsWith(question, markers[length(markers)])) parts <- c(parts, "")
     gaps <- as.integer(sub("##ANSWER([0-9]+)##", "\\1", markers))
 
     if(length(parts) != length(gaps) + 1L) {
