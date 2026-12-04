@@ -18,11 +18,22 @@ stars](https://img.shields.io/github/stars/mchlbckr/exams2ilias?style=social)](h
 `exams2ilias` is a small standalone R package that builds ILIAS question pool
 exports on top of [`exams`](https://www.r-exams.org/) while keeping the
 ILIAS-specific QTI rendering logic inside this package. The export structure
-is validated against `ILIAS 9.20`.
+is validated against ILIAS 9.20 and 10.12. Both versions use the same export
+settings and bundled template.
 
 ## Install
 
-Install the latest development version from GitHub:
+Install the latest development build from [R-universe](https://mchlbckr.r-universe.dev/exams2ilias):
+
+```r
+install.packages(
+  "exams2ilias",
+  repos = c("https://mchlbckr.r-universe.dev", "https://cloud.r-project.org")
+)
+```
+
+Alternatively, install directly from GitHub with `remotes`. This is also
+useful when testing a specific branch or commit.
 
 ```r
 install.packages("remotes")

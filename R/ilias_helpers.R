@@ -770,7 +770,74 @@ ilias_variant_description <- function(x, variant) {
   paste(description, variant_text, sep = "; ")
 }
 
-make_qpl_xml <- function(name, qrefs, pool_id = paste0(name, "_qpl"), description = "") {
+ilias_extract_csv_links <- function(xml, file_count) {
+  result <- list(xml = xml, files = list())
+  if(!any(grepl("data:text/csv;base64,", xml, fixed = TRUE))) return(result)
+
+  start <- which(grepl("^<presentation[ >]", xml))[1L]
+  end <- match("</presentation>", xml)
+  if(is.na(start) || is.na(end) || end <= start) return(result)
+  lines <- seq.int(start + 1L, end - 1L)
+  html <- paste(xml[lines], collapse = "\n")
+  pattern <- "(?is)(<|&lt;)a\\s+(?:(?!>|&gt;).)*data:text/csv;base64,(?:(?!>|&gt;).)*(?:>|&gt;)(.*?)(?:<|&lt;)/a\\s*(?:>|&gt;)"
+  matches <- gregexpr(pattern, html, perl = TRUE)
+  links <- regmatches(html, matches)[[1L]]
+  if(!length(links)) return(result)
+
+  ids <- character()
+  replacements <- links
+  for(i in seq_along(links)) {
+    link <- links[i]
+    opener <- ilias_decode_entities(sub("(?is)(>|&gt;).*", "", link, perl = TRUE))
+    payload <- regmatches(opener,
+      regexec("(?i)\\s+href=([\"'])data:text/csv;base64,([A-Za-z0-9+/]+={0,2})\\1",
+        opener, perl = TRUE))[[1L]]
+    filename <- regmatches(opener,
+      regexec("(?i)\\s+download=([\"'])(.*?)\\1", opener, perl = TRUE))[[1L]]
+    if(length(payload) != 3L || length(filename) != 3L) next
+    filename <- ilias_decode_entities(filename[3L])
+    if(!grepl("^[^/\\\\:[:cntrl:]]+\\.csv$", filename, ignore.case = TRUE)) next
+
+    key <- paste(filename, payload[3L], sep = "\n")
+    if(!key %in% ids) {
+      data <- base64enc::base64decode(payload[3L])
+      ids <- c(ids, key)
+      id <- paste0("il_0_file_", file_count + length(ids))
+      result$files[[length(ids)]] <- list(id = id, name = filename, data = data)
+    }
+    replacements[i] <- sub(pattern, "\\2", link, perl = TRUE)
+  }
+  if(!length(result$files)) return(result)
+  regmatches(html, matches) <- list(replacements)
+  result$xml <- c(xml[seq_len(start)], strsplit(html, "\n", fixed = TRUE)[[1L]],
+    xml[seq.int(end, length(xml))])
+  result
+}
+
+ilias_file_list_xml <- function(files, question_index) {
+  if(!length(files)) return(NULL)
+  pcid <- function(j) sprintf("%016x%016x", question_index, j)
+  c(
+    paste0('<PageContent PCID="', pcid(1L), '">'),
+    '<FileList>',
+    '<Title Language="en">Downloads</Title>',
+    unlist(lapply(seq_along(files), function(j) {
+      file <- files[[j]]
+      c(
+        paste0('<FileItem PCID="', pcid(j + 1L), '">'),
+        paste0('<Identifier Catalog="ILIAS" Entry="', file$id, '"/>'),
+        paste0('<Location Type="LocalFile">', ilias_escape_text(file$name), '</Location>'),
+        '<Format>text/csv</Format>',
+        '</FileItem>'
+      )
+    }), use.names = FALSE),
+    '</FileList>',
+    '</PageContent>'
+  )
+}
+
+make_qpl_xml <- function(name, qrefs, pool_id = paste0(name, "_qpl"), description = "",
+  item_files = vector("list", length(qrefs))) {
   description_xml <- if(.empty_text(description)) {
     '<Description Language="en"/>'
   } else {
@@ -800,12 +867,13 @@ make_qpl_xml <- function(name, qrefs, pool_id = paste0(name, "_qpl"), descriptio
     '</Settings>'
   )
 
-  for(qref in qrefs) {
+  for(i in seq_along(qrefs)) {
     xml <- c(xml,
       '<PageObject>',
       '<PageContent>',
-      paste0('<Question QRef="', qref, '"/>'),
+      paste0('<Question QRef="', qrefs[i], '"/>'),
       '</PageContent>',
+      ilias_file_list_xml(item_files[[i]], i),
       '</PageObject>'
     )
   }
@@ -820,31 +888,22 @@ make_qpl_xml <- function(name, qrefs, pool_id = paste0(name, "_qpl"), descriptio
   c(xml, '</QuestionSkillAssignments>', '</ContentObject>')
 }
 
-solution_to_qtimetadata <- function(name, exm, path = ".") {
-  xml <- readLines(file.path(path, name, paste0(name, "_qti.xml")), warn = FALSE)
-
-  for(i in seq_along(exm)) {
-    idx <- (grep("QUESTIONTYPE", xml) + 2L)[i]
-    solustr <- paste(exm[[i]][[1L]]$solution, collapse = "\n")
-
-    if(exm[[i]][[1L]]$solution[1L] %in% c("<ol>", "<ul>")) {
-      solustr <- gsub("</li>.*", "", strsplit(solustr, "<li>", fixed = TRUE)[[1L]])[-1L]
-    }
-
-    solustr <- solustr_to_phpstruct(solustr, length(solustr))
-
-    xml <- append(xml,
-      c("<qtimetadatafield>",
-        paste0("<fieldlabel>termscoring</fieldlabel><fieldentry>",
-          solustr, "</fieldentry>"),
-        "</qtimetadatafield>",
-        "<qtimetadatafield>",
-        "<fieldlabel>termrelation</fieldlabel><fieldentry>any</fieldentry>",
-        "</qtimetadatafield>"),
-      after = idx)
+solution_to_qtimetadata <- function(xml, solution) {
+  idx <- match("</qtimetadata>", xml)
+  solustr <- paste(solution, collapse = "\n")
+  if(length(solution) && solution[1L] %in% c("<ol>", "<ul>")) {
+    solustr <- gsub("</li>.*", "", strsplit(solustr, "<li>", fixed = TRUE)[[1L]])[-1L]
   }
 
-  writeLines(xml, file.path(path, name, paste0(name, "_qti.xml")))
+  solustr <- solustr_to_phpstruct(solustr, length(solustr))
+  append(xml,
+    c("<qtimetadatafield>",
+      paste0("<fieldlabel>termscoring</fieldlabel><fieldentry>", solustr, "</fieldentry>"),
+      "</qtimetadatafield>",
+      "<qtimetadatafield>",
+      "<fieldlabel>termrelation</fieldlabel><fieldentry>any</fieldentry>",
+      "</qtimetadatafield>"),
+    after = idx - 1L)
 }
 
 solustr_to_phpstruct <- function(solustr, nitems, encode = TRUE) {

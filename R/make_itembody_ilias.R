@@ -210,7 +210,8 @@ make_itembody_ilias <- function(rtiming = FALSE, shuffle = FALSE, rshuffle = shu
               if(!is.na(maxchars[[i]][1])) paste0(' maxchars="', max(c(nchar(soltext), maxchars[[i]][1])), '"') else NULL,
               if(!is.na(maxchars[[i]][2])) paste0(' rows="', maxchars[[i]][2], '"') else NULL,
               if(!is.na(maxchars[[i]][3])) paste0(' columns="', maxchars[[i]][3], '"') else NULL,
-              if(!is.na(maxchars[[i]][3])) ' fibtype="String" prompt="Box"' else NULL,
+              if(!is.na(maxchars[[i]][3]) && (type[i] == "string" || !tolerance || fix_num)) ' fibtype="String"' else NULL,
+              if(!is.na(maxchars[[i]][3])) ' prompt="Box"' else NULL,
               '>',
               sep = ""
             ),
@@ -252,6 +253,33 @@ make_itembody_ilias <- function(rtiming = FALSE, shuffle = FALSE, rshuffle = shu
       ),
       '</outcomes>'
     )
+
+    if(x$metainfo$type == "num") {
+      # ILIAS takes the last setvar as the question's point value.
+      value <- solution[[1L]]
+      if(!tolerance && !is.null(digits)) value <- round(value, digits)
+      delta <- if(tolerance) max(tol[[1L]], 0) else 0
+      bounds <- format(c(value - delta, value + delta), digits = 15L, scientific = FALSE,
+        trim = TRUE, decimal.mark = ".")
+      response <- ids[[1L]]$response
+      xml <- c(xml,
+        '<respcondition>',
+        '<conditionvar>',
+        paste0('<vargte respident="', response, '">', bounds[1L], '</vargte>'),
+        paste0('<varlte respident="', response, '">', bounds[2L], '</varlte>'),
+        '</conditionvar>',
+        paste0('<setvar varname="SCORE" action="Add">', points, '</setvar>'),
+        '<displayfeedback feedbacktype="Response" linkrefid="Mastery"/>',
+        '</respcondition>',
+        '<respcondition title="Fail" continue="Yes">',
+        '<conditionvar><other/></conditionvar>',
+        '<displayfeedback feedbacktype="Solution" linkrefid="Solution"/>',
+        '</respcondition>',
+        '</resprocessing>'
+      )
+      attr(xml, "enumerate") <- enumerate
+      return(xml)
+    }
 
     correct_answers <- wrong_answers <- correct_num <- wrong_num <- vector("list", n)
     for(i in seq_len(n)) {
