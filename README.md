@@ -46,6 +46,16 @@ The CRAN release is the stable version, but may be behind GitHub:
 install.packages("exams2ilias")
 ```
 
+## Authoring Skill
+
+The optional [`r-exams-ilias` skill](skills/r-exams-ilias/SKILL.md) helps coding
+agents write, review, and locally export R/exams exercises for ILIAS. It is
+maintained here but is not part of the R package. Install the entire skill
+folder in your project under `.agents/skills/` for Codex or
+`.claude/skills/` for Claude Code. The
+[smoke-test prompts](skills/evals/r-exams-ilias.md) cover numeric and cloze
+questions as well as per-variant CSV downloads.
+
 ## Minimal example
 
 ```r
