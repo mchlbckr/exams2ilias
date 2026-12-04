@@ -18,6 +18,10 @@ knitr::opts_chunk$set(
 This article summarizes the authoring patterns currently covered by the package
 and its bundled examples.
 
+Writing exercises with Codex or Claude Code? See the
+[R/exams ILIAS authoring skill](https://github.com/mchlbckr/exams2ilias#authoring-skill)
+for installation and local export validation.
+
 ## Supported exercise types
 
 The package exports the following main question types:
